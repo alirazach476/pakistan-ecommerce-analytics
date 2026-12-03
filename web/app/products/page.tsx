@@ -1,7 +1,8 @@
 "use client";
 
 import { CartesianGrid, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
-import { axis, Frame, Ranked, tip, yAxis } from "@/components/charts";
+import { axis, Frame, Ranked, tip, Trend, yAxis } from "@/components/charts";
+import { Donut } from "@/components/more";
 import { ChartCard, DataTable, PageHeader } from "@/components/ui";
 import { getAnalytics, getDashboard } from "@/lib/data";
 import { compact, fmtPct } from "@/lib/format";
@@ -22,6 +23,23 @@ export default function ProductsPage() {
         </ChartCard>
         <ChartCard title="Margin rate by category" subtitle="Margin as a share of net revenue" rows={byRate}>
           <Ranked data={byRate} x="category_name" format={(v) => fmtPct(v, 0)} series={[{ key: "margin_pct", name: "Margin rate" }]} />
+        </ChartCard>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Revenue by brand" subtitle="Gross revenue, PKR" rows={a.extra.brands}>
+          <Ranked data={a.extra.brands} x="brand" labelWidth={90} series={[{ key: "revenue", name: "Revenue" }]} />
+        </ChartCard>
+        <ChartCard title="Return rate by category" subtitle="Share of order lines returned" rows={a.extra.category_stats}>
+          <Ranked data={a.extra.category_stats} x="category_name" format={(v) => fmtPct(v)} series={[{ key: "return_rate", name: "Return rate" }]} />
+        </ChartCard>
+        <ChartCard title="Product concentration" subtitle="Cumulative revenue share from the top-selling products" rows={a.extra.product_pareto}>
+          <Trend area data={a.extra.product_pareto} x="products" format={(v) => fmtPct(v, 0)} series={[{ key: "revenue_share", name: "Revenue share" }]} />
+        </ChartCard>
+        <ChartCard title="Revenue by seller business type" subtitle="Gross revenue, PKR" rows={a.extra.business_types}>
+          <Donut data={a.extra.business_types} name="business_type" value="revenue" />
+        </ChartCard>
+        <ChartCard title="Units sold by category" rows={a.extra.category_stats} className="lg:col-span-2">
+          <Ranked data={[...a.extra.category_stats].sort((x, y) => y.units - x.units)} x="category_name" labelWidth={170} series={[{ key: "units", name: "Units" }]} />
         </ChartCard>
       </div>
       <ChartCard title="Seller revenue vs return rate" subtitle="Top 20 sellers" rows={d.sellers}>

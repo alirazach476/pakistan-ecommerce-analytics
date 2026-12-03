@@ -1,15 +1,22 @@
 "use client";
 
+import Heatmap from "@/components/Heatmap";
 import { Columns, Ranked, Trend } from "@/components/charts";
 import { ChartCard, Insight, PageHeader, Stat } from "@/components/ui";
 import { getAnalytics, getDashboard, getMl } from "@/lib/data";
 import { fmtMonth, fmtNum, fmtPct } from "@/lib/format";
+
+const SHORT: Record<string, string> = { "Khyber Pakhtunkhwa": "KP", "Islamabad Capital Territory": "ICT", "Azad Jammu and Kashmir": "AJK", "Azad Kashmir": "AJK", "Gilgit-Baltistan": "GB" };
 
 export default function LogisticsPage() {
   const a = getAnalytics();
   const d = getDashboard();
   const l = d.logistics;
   const sim = getMl().delivery.simulator;
+  const cp = a.extra.carrier_province;
+  const low = Math.min(...cp.values.flat());
+  const high = Math.max(...cp.values.flat());
+  const carrierRows = cp.rows.map((r, i) => ({ carrier: r, ...Object.fromEntries(cp.cols.map((c, j) => [c, cp.values[i][j]])) }));
 
   return (
     <>
@@ -37,6 +44,13 @@ export default function LogisticsPage() {
           <Ranked data={d.delivery_cities} x="city" format={(v) => v.toFixed(2)} height={420} series={[{ key: "avg_delivery_days", name: "Average days" }]} />
         </ChartCard>
       </div>
+      <ChartCard title="Carrier × province" subtitle="On-time rate. Shade spans the lowest to highest value." rows={carrierRows}>
+        <Heatmap corner="Carrier" rows={cp.rows} cols={cp.cols.map((c) => SHORT[c] ?? c)} values={cp.values} format={(v) => fmtPct(v)}
+          intensity={(v) => (v - low) / (high - low)} />
+      </ChartCard>
+      <ChartCard title="Shipments by carrier" rows={a.extra.carrier_volume}>
+        <Ranked data={a.extra.carrier_volume} x="carrier" series={[{ key: "shipments", name: "Shipments" }]} />
+      </ChartCard>
     </>
   );
 }

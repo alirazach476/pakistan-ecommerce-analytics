@@ -46,11 +46,13 @@ export default function Shell({ children }: { children: ReactNode }) {
     <div className="min-h-screen lg:flex">
       <aside className="border-b border-line bg-surface lg:sticky lg:top-0 lg:h-screen lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r">
         <div className="flex items-center gap-3 p-4">
-          <div className="hero grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-bold text-white">PK</div>
-          <div>
-            <p className="text-sm font-semibold leading-tight">Pakistan E-commerce</p>
-            <p className="text-xs text-muted">Analytics Platform</p>
-          </div>
+          <Link href="/" className="min-w-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="ecommerce" width={944} height={290} className="logo-light h-auto w-36" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-dark.png" alt="ecommerce" width={944} height={290} className="logo-dark h-auto w-36" />
+            <p className="mt-1 text-xs text-muted">Pakistan Analytics Platform</p>
+          </Link>
           <button onClick={toggle} className="btn ml-auto" aria-label="Toggle dark mode">
             {dark ? "☀" : "☾"}
           </button>

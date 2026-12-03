@@ -1,6 +1,7 @@
 "use client";
 
 import Heatmap from "@/components/Heatmap";
+import { Stacked } from "@/components/more";
 import { Columns, Ranked, Trend } from "@/components/charts";
 import { ChartCard, PageHeader } from "@/components/ui";
 import { getAnalytics, getDashboard } from "@/lib/data";
@@ -18,6 +19,18 @@ export default function SalesPage() {
     <>
       <PageHeader title="Sales Analytics" subtitle="Revenue momentum, order mix and where each category sells." />
       <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Year over year" subtitle="Net revenue by calendar month, PKR" rows={a.extra.yoy}>
+          <Trend data={a.extra.yoy} x="month" series={a.extra.years.map((y) => ({ key: y, name: y }))} />
+        </ChartCard>
+        <ChartCard title="Cumulative revenue" subtitle="Running net revenue within each year, PKR" rows={a.extra.cumulative}>
+          <Trend data={a.extra.cumulative} x="month" series={a.extra.years.map((y) => ({ key: y, name: y }))} />
+        </ChartCard>
+        <ChartCard title="Quarterly revenue by category" subtitle="Four largest categories and the rest, gross PKR" rows={a.extra.quarterly.rows}>
+          <Stacked data={a.extra.quarterly.rows} x="quarter" series={a.extra.quarterly.groups.map((g) => ({ key: g, name: g }))} />
+        </ChartCard>
+        <ChartCard title="Orders by weekday" rows={a.extra.weekday}>
+          <Columns data={a.extra.weekday} x="day" height={300} series={[{ key: "orders", name: "Orders" }]} />
+        </ChartCard>
         <ChartCard title="Monthly orders" rows={a.monthly}>
           <Columns data={a.monthly} x="month" xFormat={fmtMonth} series={[{ key: "orders", name: "Orders" }]} />
         </ChartCard>

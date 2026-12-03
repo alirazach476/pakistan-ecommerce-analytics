@@ -65,6 +65,10 @@ body {
   }
 }
 
+.logo-dark { display: none; }
+:root[data-theme="dark"] .logo-light { display: none; }
+:root[data-theme="dark"] .logo-dark { display: block; }
+
 .hero {
   background: radial-gradient(120% 160% at 100% 0%, #1f8a70 0%, transparent 55%),
     linear-gradient(120deg, #0b1f45 0%, #123a73 60%, #14558f 100%);

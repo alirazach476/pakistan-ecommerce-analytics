@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Tooltip, Treemap } from "recharts";
 import CityMap from "@/components/CityMap";
+import { Donut, Gauge, Waterfall } from "@/components/more";
 import { Frame, Ranked, tip, Trend } from "@/components/charts";
 import { Badge, ChartCard, Insight, PageHeader, Stat, Tabs } from "@/components/ui";
 import { getAnalytics, getMl, Slice } from "@/lib/data";
@@ -62,6 +63,13 @@ export default function OverviewPage() {
         <Stat label="Cancellation rate" value={fmtPct(k.cancellation_rate)} delta={change("cancellation_rate")} goodWhenUp={false} deltaLabel={deltaLabel} points={spark("cancel_rate")} />
       </div>
 
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Gauge label="On-time delivery" value={k.on_time_rate} caption="Delivered by the promised date" />
+        <Gauge label="Return rate" value={k.return_rate} caption="Share of orders returned" />
+        <Gauge label="Cancellation rate" value={k.cancellation_rate} caption="Share of orders cancelled" />
+        <Gauge label="Cash-on-delivery share" value={cod.transactions / k.total_orders} caption="Share of orders paid by COD" />
+      </div>
+
       <div className="grid gap-3 md:grid-cols-3">
         <Insight title="Category concentration">
           {topCategory.category_name} generates {fmtPct(topCategory.revenue / k.gross_revenue, 0)} of gross revenue.
@@ -77,6 +85,15 @@ export default function OverviewPage() {
       <ChartCard title="Revenue trend" subtitle="Monthly gross and net revenue, PKR" rows={monthly}>
         <Trend area data={monthly} x="month" xFormat={fmtMonth} height={300} series={[{ key: "gross", name: "Gross" }, { key: "net", name: "Net" }]} />
       </ChartCard>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <ChartCard title="Revenue bridge (all time)" subtitle="From gross revenue to margin after cost of goods, PKR" rows={a.extra.bridge}>
+          <Waterfall data={a.extra.bridge} />
+        </ChartCard>
+        <ChartCard title="Payment methods" subtitle="Share of orders in the selected period" rows={s.payments}>
+          <Donut data={s.payments} name="payment_method" value="transactions" />
+        </ChartCard>
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <ChartCard title="Revenue by city" subtitle="Bubble area is net revenue. Hover or tab to a city." rows={s.cities}>

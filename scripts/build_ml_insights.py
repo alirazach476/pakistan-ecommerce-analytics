@@ -242,6 +242,114 @@ def build_analytics(d, o, items) -> dict:
     }
 
 
+# --------------------------------------------------------------------------- extra visuals
+def build_extra(d, o, items) -> dict:
+    month_no = o["order_date"].dt.month
+    names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    # Year-over-year and running total
+    yoy = o.pivot_table(index=month_no, columns="year", values="net_revenue", aggfunc="sum")
+    cumulative = yoy.cumsum()
+    as_rows = lambda t: [{"month": names[m - 1], **{str(y): t.loc[m, y] for y in t.columns}} for m in t.index]
+
+    # Revenue bridge
+    gross = items["gross"].sum()
+    discounts = items["discount_amount"].sum()
+    refunds = items["refund"].sum()
+    cogs = items["cogs"].sum()
+    net = gross - discounts - refunds
+    bridge = [
+        {"step": "Gross", "low": 0, "value": gross, "kind": "total"},
+        {"step": "Discounts", "low": gross - discounts, "value": discounts, "kind": "minus"},
+        {"step": "Refunds", "low": net, "value": refunds, "kind": "minus"},
+        {"step": "Net", "low": 0, "value": net, "kind": "total"},
+        {"step": "Cost of goods", "low": net - cogs, "value": cogs, "kind": "minus"},
+        {"step": "Margin", "low": 0, "value": net - cogs, "kind": "total"},
+    ]
+
+    # Quarterly revenue: four largest categories plus Other
+    it = items.merge(o[["order_id", "order_date"]], on="order_id")
+    top = it.groupby("category_name")["gross"].sum().nlargest(4).index.tolist()
+    it["group"] = it["category_name"].where(it["category_name"].isin(top), "Other")
+    it["quarter"] = it["order_date"].dt.year.astype(str) + " Q" + it["order_date"].dt.quarter.astype(str)
+    quarterly = it.pivot_table(index="quarter", columns="group", values="gross", aggfunc="sum").fillna(0)
+    quarterly = quarterly[top + ["Other"]].reset_index()
+
+    weekday_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    wd = o.groupby(o["order_date"].dt.weekday)["order_id"].size()
+    weekday = [{"day": weekday_names[i], "orders": int(v)} for i, v in wd.items()]
+
+    # New vs returning customers per month
+    first = o.groupby("customer_id")["order_date"].transform("min").dt.to_period("M").astype(str)
+    c = o[["month", "customer_id"]].assign(kind=np.where(o["month"] == first, "New", "Returning"))
+    mix = c.drop_duplicates(["month", "customer_id"]).pivot_table(
+        index="month", columns="kind", values="customer_id", aggfunc="size").fillna(0).reset_index()
+
+    # Demographics of ordering customers
+    buyers = d["customers"].copy()
+    spend = o.groupby("customer_id").agg(orders=("order_id", "size"), spend=("net_revenue", "sum"))
+    buyers = buyers.join(spend, on="customer_id").dropna(subset=["orders"])
+    age = (o["order_date"].max() - pd.to_datetime(buyers["birth_date"])).dt.days // 365
+    buyers["age_band"] = pd.cut(age, [0, 24, 34, 44, 54, 200], labels=["Under 25", "25–34", "35–44", "45–54", "55+"])
+    gender = buyers.groupby("gender").agg(customers=("customer_id", "size"), spend=("spend", "sum")).reset_index()
+    ages = buyers.groupby("age_band", observed=False).agg(
+        customers=("customer_id", "size"), average_spend=("spend", "mean")).reset_index()
+    ages["age_band"] = ages["age_band"].astype(str)
+    freq = pd.cut(buyers["orders"], [0, 1, 2, 3, 5, 10, 20, 50, np.inf],
+                  labels=["1", "2", "3", "4–5", "6–10", "11–20", "21–50", "51+"]).value_counts(sort=False)
+    frequency = [{"orders": str(k), "customers": int(v)} for k, v in freq.items()]
+
+    # Products and brands
+    it = it.merge(d["products"][["product_id", "brand"]], on="product_id")
+    brands = it.groupby("brand").agg(revenue=("gross", "sum"), units=("quantity", "sum")).sort_values(
+        "revenue", ascending=False).reset_index()
+    cat = it.groupby("category_name").agg(
+        units=("quantity", "sum"), revenue=("gross", "sum"), lines=("order_item_id", "size"))
+    returned = it["order_item_id"].isin(d["returns"]["order_item_id"])
+    cat["return_rate"] = returned.groupby(it["category_name"]).mean()
+    cat["average_price"] = cat["revenue"] / cat["units"]
+    category_stats = cat.sort_values("return_rate", ascending=False).reset_index()
+    prod_rev = it.groupby("product_id")["gross"].sum().sort_values(ascending=False)
+    share = prod_rev.cumsum() / prod_rev.sum()
+    n = len(share)
+    product_pareto = [{"products": f"{q}%", "revenue_share": share.iloc[int(n * q / 100) - 1]} for q in range(5, 101, 5)]
+    sellers = d["sellers"]
+    business = it.merge(sellers[["seller_id", "business_type"]], on="seller_id").groupby("business_type").agg(
+        revenue=("gross", "sum")).sort_values("revenue", ascending=False).reset_index()
+
+    # Logistics
+    delivered = o[o["delivery_date"].notna()]
+    cp = delivered.pivot_table(index="carrier", columns="province", values="on_time", aggfunc="mean")
+    cp = cp[delivered["province"].value_counts().index]
+    carrier_volume = delivered.groupby("carrier")["order_id"].size().sort_values(ascending=False).reset_index(name="shipments")
+
+    # Returns and payments
+    r = d["returns"].merge(items[["order_item_id", "category_name"]], on="order_item_id")
+    rc = r.pivot_table(index="category_name", columns="return_reason", values="return_id", aggfunc="size").fillna(0)
+    rc = rc.loc[rc.sum(axis=1).sort_values(ascending=False).index]
+    r = r.merge(d["shipments"][["order_id", "delivery_date"]], on="order_id")
+    lag = (r["return_date"] - r["delivery_date"]).dt.days.dropna().astype(int)
+    lag = lag.clip(lower=0).value_counts().sort_index()
+    return_status = r["return_status"].value_counts().rename_axis("status").reset_index(name="returns")
+    ps = o.pivot_table(index="payment_method", columns="payment_status", values="order_id", aggfunc="size").fillna(0)
+    ps = ps.div(ps.sum(axis=1), axis=0)
+    ps = ps[[c for c in ["Paid", "Pending", "Refunded", "Failed"] if c in ps.columns]].reset_index()
+
+    matrix = lambda t: {"rows": list(t.index), "cols": list(t.columns), "values": t.to_numpy().tolist()}
+    return {
+        "years": [str(y) for y in yoy.columns],
+        "yoy": as_rows(yoy), "cumulative": as_rows(cumulative), "bridge": bridge,
+        "quarterly": {"groups": top + ["Other"], "rows": records(quarterly)}, "weekday": weekday,
+        "customer_mix": records(mix), "gender": records(gender), "ages": records(ages), "frequency": frequency,
+        "brands": records(brands), "category_stats": records(category_stats), "product_pareto": product_pareto,
+        "business_types": records(business),
+        "carrier_province": matrix(cp), "carrier_volume": records(carrier_volume),
+        "return_matrix": matrix(rc), "return_lag": [{"days": int(k), "returns": int(v)} for k, v in lag.items()],
+        "return_status": records(return_status),
+        "payment_status": {"statuses": [c for c in ps.columns if c != "payment_method"], "rows": records(ps)},
+    }
+
+
 # --------------------------------------------------------------------------- ML: forecast
 def _trend_season(train: np.ndarray, horizon: int) -> np.ndarray:
     t = np.arange(len(train))
@@ -758,6 +866,7 @@ def main() -> None:
     print("Building analytics ...")
     analytics = build_analytics(d, o, items)
     reconcile(analytics)
+    analytics["extra"] = build_extra(d, o, items)
     write("analytics", analytics)
     print("Building data engineering metadata ...")
     write("engineering", build_engineering(d))

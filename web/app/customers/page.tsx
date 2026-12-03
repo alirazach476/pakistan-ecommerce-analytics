@@ -1,6 +1,7 @@
 "use client";
 
 import Heatmap from "@/components/Heatmap";
+import { Donut, Stacked } from "@/components/more";
 import { Columns, Ranked, Trend } from "@/components/charts";
 import { ChartCard, Insight, PageHeader } from "@/components/ui";
 import { getAnalytics, getDashboard } from "@/lib/data";
@@ -38,6 +39,23 @@ export default function CustomersPage() {
         </ChartCard>
         <ChartCard title="Monthly active customers" rows={a.monthly}>
           <Trend area data={a.monthly} x="month" xFormat={fmtMonth} series={[{ key: "customers", name: "Active customers" }]} />
+        </ChartCard>
+      </div>
+      <ChartCard title="New vs returning customers" subtitle="Active customers per month" rows={a.extra.customer_mix}>
+        <Stacked data={a.extra.customer_mix} x="month" series={[{ key: "New", name: "New" }, { key: "Returning", name: "Returning" }]} />
+      </ChartCard>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Customers by gender" rows={a.extra.gender}>
+          <Donut data={a.extra.gender} name="gender" value="customers" />
+        </ChartCard>
+        <ChartCard title="Customers by age" rows={a.extra.ages}>
+          <Columns data={a.extra.ages} x="age_band" height={230} series={[{ key: "customers", name: "Customers" }]} />
+        </ChartCard>
+        <ChartCard title="Average lifetime spend by age" subtitle="Net revenue per customer, PKR" rows={a.extra.ages}>
+          <Columns data={a.extra.ages} x="age_band" series={[{ key: "average_spend", name: "Average spend" }]} />
+        </ChartCard>
+        <ChartCard title="Purchase frequency" subtitle="Customers by lifetime number of orders" rows={a.extra.frequency}>
+          <Columns data={a.extra.frequency} x="orders" series={[{ key: "customers", name: "Customers" }]} />
         </ChartCard>
       </div>
     </>
