@@ -5,9 +5,13 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        navy: "#0f3460",
-        teal: "#008080",
-        slatebg: "#f5f7fa",
+        surface: "var(--surface)",
+        plane: "var(--plane)",
+        ink: "var(--ink)",
+        muted: "var(--muted)",
+        line: "var(--line)",
+        accent: "var(--s1)",
+        wash: "var(--wash)",
       },
     },
   },

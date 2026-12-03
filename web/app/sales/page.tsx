@@ -1,63 +1,47 @@
 "use client";
 
-import ChartCard from "@/components/ChartCard";
-import { getDashboard } from "@/lib/data";
-import { fmtPkr } from "@/lib/format";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import Heatmap from "@/components/Heatmap";
+import { Columns, Ranked, Trend } from "@/components/charts";
+import { ChartCard, PageHeader } from "@/components/ui";
+import { getAnalytics, getDashboard } from "@/lib/data";
+import { compact, fmtMonth, fmtPct } from "@/lib/format";
+
+const SHORT: Record<string, string> = { "Khyber Pakhtunkhwa": "KP", "Islamabad Capital Territory": "ICT", "Azad Jammu and Kashmir": "AJK", "Azad Kashmir": "AJK", "Gilgit-Baltistan": "GB" };
 
 export default function SalesPage() {
+  const a = getAnalytics();
   const d = getDashboard();
-  const monthly = d.monthly.map((m) => ({ ...m, label: `${m.month_name} ${m.year}` }));
+  const growth = a.monthly.map((m, i) => ({ month: m.month, growth: i ? m.net / a.monthly[i - 1].net - 1 : null }));
+  const heatRows = a.heatmap.rows.map((r, i) => ({ category: r, ...Object.fromEntries(a.heatmap.cols.map((c, j) => [c, a.heatmap.values[i][j]])) }));
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-navy">Sales Analytics</h1>
-      <div className="grid md:grid-cols-2 gap-4">
-        <ChartCard title="Monthly Net Revenue">
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={monthly}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="label" tick={{ fontSize: 9 }} interval={2} />
-              <YAxis tickFormatter={(v) => `${(v / 1e9).toFixed(1)}B`} />
-              <Tooltip formatter={(v: number) => fmtPkr(v)} />
-              <Bar dataKey="net_revenue" fill="#008080" />
-            </BarChart>
-          </ResponsiveContainer>
+    <>
+      <PageHeader title="Sales Analytics" subtitle="Revenue momentum, order mix and where each category sells." />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Monthly orders" rows={a.monthly}>
+          <Columns data={a.monthly} x="month" xFormat={fmtMonth} series={[{ key: "orders", name: "Orders" }]} />
         </ChartCard>
-        <ChartCard title="Monthly Orders">
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={monthly}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="label" tick={{ fontSize: 9 }} interval={2} />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="orders" fill="#0f3460" />
-            </BarChart>
-          </ResponsiveContainer>
+        <ChartCard title="Average order value" subtitle="PKR per order" rows={a.monthly}>
+          <Trend data={a.monthly} x="month" xFormat={fmtMonth} series={[{ key: "aov", name: "AOV" }]} />
+        </ChartCard>
+        <ChartCard title="Net revenue growth" subtitle="Month over month, from April 2023 (earlier months start from a very small base)" rows={growth}>
+          <Columns data={growth.slice(3)} x="month" xFormat={fmtMonth} format={(v) => fmtPct(v, 0)} series={[{ key: "growth", name: "MoM growth" }]} />
+        </ChartCard>
+        <ChartCard title="Order value distribution" subtitle="Orders per PKR band" rows={a.order_value_hist}>
+          <Columns data={a.order_value_hist} x="band" series={[{ key: "orders", name: "Orders" }]} />
         </ChartCard>
       </div>
-      <ChartCard title="Top 15 Products by Revenue">
-        <ResponsiveContainer width="100%" height={360}>
-          <BarChart data={d.top_products} layout="vertical">
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis type="number" tickFormatter={(v) => `${(v / 1e6).toFixed(0)}M`} />
-            <YAxis type="category" dataKey="product_name" width={140} tick={{ fontSize: 9 }} />
-            <Tooltip formatter={(v: number) => fmtPkr(v)} />
-            <Bar dataKey="revenue" fill="#4a90a4" />
-          </BarChart>
-        </ResponsiveContainer>
+      <ChartCard title="Category × province" subtitle="Net line revenue before refunds, PKR. Shade uses a square-root scale." rows={heatRows}>
+        <Heatmap corner="Category" rows={a.heatmap.rows} cols={a.heatmap.cols.map((c) => SHORT[c] ?? c)} values={a.heatmap.values} format={compact} />
       </ChartCard>
-      <ChartCard title="Net Revenue Growth % (MoM)">
-        <ResponsiveContainer width="100%" height={240}>
-          <LineChart data={monthly}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" tick={{ fontSize: 9 }} interval={2} />
-            <YAxis tickFormatter={(v) => `${v?.toFixed(0)}%`} />
-            <Tooltip formatter={(v: number) => `${v?.toFixed(1)}%`} />
-            <Line type="monotone" dataKey="growth_pct" stroke="#e67e22" strokeWidth={2} dot={false} />
-          </LineChart>
-        </ResponsiveContainer>
-      </ChartCard>
-    </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Top 15 products" subtitle="Gross revenue, PKR" rows={d.top_products}>
+          <Ranked data={d.top_products} x="product_name" labelWidth={180} series={[{ key: "revenue", name: "Revenue" }]} />
+        </ChartCard>
+        <ChartCard title="Basket size" subtitle="Orders by number of line items" rows={a.basket}>
+          <Columns data={a.basket} x="items" height={430} series={[{ key: "orders", name: "Orders" }]} />
+        </ChartCard>
+      </div>
+    </>
   );
 }

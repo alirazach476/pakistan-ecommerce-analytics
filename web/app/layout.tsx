@@ -1,22 +1,23 @@
 import type { Metadata } from "next";
-import Nav from "@/components/Nav";
+import Shell from "@/components/Shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Pakistan E-commerce Analytics",
   description:
-    "End-to-end e-commerce analytics dashboard — synthetic Pakistani marketplace data (portfolio project).",
+    "Analytics, machine learning and data engineering dashboard on synthetic Pakistani marketplace data (portfolio project).",
 };
+
+const themeScript = `try{var t=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>
-        <Nav />
-        <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
-        <footer className="text-center text-xs text-gray-500 py-6 border-t mt-8">
-          Synthetic data for portfolio demonstration · Not real company data · PKR
-        </footer>
+        <Shell>{children}</Shell>
       </body>
     </html>
   );

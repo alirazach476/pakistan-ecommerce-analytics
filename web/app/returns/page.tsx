@@ -1,55 +1,44 @@
 "use client";
 
-import ChartCard from "@/components/ChartCard";
-import { getDashboard } from "@/lib/data";
-import { fmtPkr } from "@/lib/format";
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-
-const COLORS = ["#008080", "#0f3460", "#4a90a4", "#2ecc71", "#e67e22", "#9b59b6", "#e74c3c"];
+import { Ranked, Trend } from "@/components/charts";
+import { ChartCard, PageHeader } from "@/components/ui";
+import { getAnalytics, getDashboard } from "@/lib/data";
+import { fmtMonth, fmtPct } from "@/lib/format";
 
 export default function ReturnsPage() {
+  const a = getAnalytics();
   const d = getDashboard();
+  const pay = a.slices.all.payments;
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-navy">Returns & Payments</h1>
-      <div className="grid md:grid-cols-2 gap-4">
-        <ChartCard title="Returns by Reason">
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={d.returns}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="return_reason" tick={{ fontSize: 9 }} />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="returns" fill="#008080" />
-            </BarChart>
-          </ResponsiveContainer>
+    <>
+      <PageHeader title="Returns & Payments" subtitle="Why orders come back and how customers pay." />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Returns by reason" rows={d.returns}>
+          <Ranked data={d.returns} x="return_reason" series={[{ key: "returns", name: "Returns" }]} />
         </ChartCard>
-        <ChartCard title="Refund Amount by Reason">
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={d.returns}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="return_reason" tick={{ fontSize: 9 }} />
-              <YAxis tickFormatter={(v) => `${(v / 1e6).toFixed(0)}M`} />
-              <Tooltip formatter={(v: number) => fmtPkr(v)} />
-              <Bar dataKey="refund_amount" fill="#0f3460" />
-            </BarChart>
-          </ResponsiveContainer>
+        <ChartCard title="Refund amount by reason" subtitle="PKR" rows={d.returns}>
+          <Ranked data={d.returns} x="return_reason" series={[{ key: "refund_amount", name: "Refunds" }]} />
         </ChartCard>
       </div>
-      <ChartCard title="Payment Method Usage">
-        <ResponsiveContainer width="100%" height={300}>
-          <PieChart>
-            <Pie data={d.payments} dataKey="transactions" nameKey="payment_method" cx="50%" cy="50%" outerRadius={100} label>
-              {d.payments.map((_, i) => (
-                <Cell key={i} fill={COLORS[i % COLORS.length]} />
-              ))}
-            </Pie>
-            <Tooltip />
-            <Legend />
-          </PieChart>
-        </ResponsiveContainer>
+      <ChartCard title="Payment method mix over time" subtitle="Orders per month, stacked" rows={a.payment_trend.rows}>
+        <Trend area stacked data={a.payment_trend.rows} x="month" xFormat={fmtMonth} height={320}
+          series={a.payment_trend.methods.map((m) => ({ key: m, name: m }))} />
       </ChartCard>
-    </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Orders by payment method" rows={pay}>
+          <Ranked data={pay} x="payment_method" series={[{ key: "transactions", name: "Orders" }]} />
+        </ChartCard>
+        <ChartCard title="Share marked paid" subtitle="By payment method" rows={pay}>
+          <Ranked data={pay} x="payment_method" format={(v) => fmtPct(v, 0)} series={[{ key: "success_rate", name: "Paid share" }]} />
+        </ChartCard>
+        <ChartCard title="Return rate over time" rows={a.monthly}>
+          <Trend data={a.monthly} x="month" xFormat={fmtMonth} format={(v) => fmtPct(v)} series={[{ key: "return_rate", name: "Return rate" }]} />
+        </ChartCard>
+        <ChartCard title="Monthly refunds" subtitle="PKR, by order month" rows={a.monthly}>
+          <Trend area data={a.monthly} x="month" xFormat={fmtMonth} series={[{ key: "refunds", name: "Refunds" }]} />
+        </ChartCard>
+      </div>
+    </>
   );
 }

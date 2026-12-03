@@ -1,38 +1,51 @@
 "use client";
 
-import ChartCard from "@/components/ChartCard";
-import { getDashboard } from "@/lib/data";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { CartesianGrid, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
+import { axis, Frame, Ranked, tip, yAxis } from "@/components/charts";
+import { ChartCard, DataTable, PageHeader } from "@/components/ui";
+import { getAnalytics, getDashboard } from "@/lib/data";
+import { compact, fmtPct } from "@/lib/format";
 
 export default function ProductsPage() {
+  const a = getAnalytics();
   const d = getDashboard();
+  const cats = a.slices.all.categories;
+  const byMargin = [...cats].sort((x, y) => y.margin - x.margin);
+  const byRate = [...cats].sort((x, y) => y.margin_pct - x.margin_pct);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-navy">Product & Seller Analytics</h1>
-      <ChartCard title="Top 10 Products by Revenue">
-        <ResponsiveContainer width="100%" height={320}>
-          <BarChart data={d.top_products.slice(0, 10)} layout="vertical">
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis type="number" tickFormatter={(v) => `${(v / 1e6).toFixed(0)}M`} />
-            <YAxis type="category" dataKey="product_name" width={130} tick={{ fontSize: 9 }} />
-            <Tooltip />
-            <Bar dataKey="revenue" fill="#008080" />
-          </BarChart>
-        </ResponsiveContainer>
-      </ChartCard>
-      <ChartCard title="Seller Revenue vs Return Rate">
-        <ResponsiveContainer width="100%" height={360}>
-          <ScatterChart>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis type="number" dataKey="seller_revenue" name="Revenue" tickFormatter={(v) => `${(v / 1e6).toFixed(0)}M`} />
-            <YAxis type="number" dataKey="seller_return_rate" name="Return Rate" tickFormatter={(v) => `${(v * 100).toFixed(1)}%`} />
-            <ZAxis type="number" dataKey="seller_revenue" range={[50, 400]} />
-            <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-            <Scatter data={d.sellers} fill="#0f3460" />
+    <>
+      <PageHeader title="Products & Sellers" subtitle="Profitability by category, top products and seller quality." />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Gross margin by category" subtitle="Net revenue after refunds minus cost of goods, PKR" rows={byMargin}>
+          <Ranked data={byMargin} x="category_name" series={[{ key: "margin", name: "Margin" }]} />
+        </ChartCard>
+        <ChartCard title="Margin rate by category" subtitle="Margin as a share of net revenue" rows={byRate}>
+          <Ranked data={byRate} x="category_name" format={(v) => fmtPct(v, 0)} series={[{ key: "margin_pct", name: "Margin rate" }]} />
+        </ChartCard>
+      </div>
+      <ChartCard title="Seller revenue vs return rate" subtitle="Top 20 sellers" rows={d.sellers}>
+        <Frame height={340}>
+          <ScatterChart margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke="var(--grid)" />
+            <XAxis type="number" dataKey="seller_revenue" name="Revenue" domain={["auto", "auto"]} tickFormatter={compact} {...axis} />
+            <YAxis type="number" dataKey="seller_return_rate" name="Return rate" domain={["auto", "auto"]} tickFormatter={(v) => fmtPct(v)} {...yAxis} />
+            <Tooltip {...tip} content={({ active, payload }) => {
+              if (!active || !payload?.length) return null;
+              const p = payload[0].payload as (typeof d.sellers)[number];
+              return (
+                <div className="rounded-lg border border-line bg-surface p-2 text-xs">
+                  <b>{p.seller_name}</b><br />Revenue {compact(p.seller_revenue)}<br />Return rate {fmtPct(p.seller_return_rate)}<br />Tier {p.seller_tier}
+                </div>
+              );
+            }} />
+            <Scatter data={d.sellers} fill="var(--s1)" stroke="var(--surface)" strokeWidth={2} />
           </ScatterChart>
-        </ResponsiveContainer>
+        </Frame>
       </ChartCard>
-    </div>
+      <ChartCard title="Top products">
+        <DataTable rows={d.top_products} />
+      </ChartCard>
+    </>
   );
 }

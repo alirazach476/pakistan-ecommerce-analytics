@@ -1,4 +1,4 @@
-.PHONY: setup generate-data validate load dbt-run dbt-test dbt-docs pipeline test clean \
+.PHONY: ml setup generate-data validate load dbt-run dbt-test dbt-docs pipeline test clean \
 	docker-up docker-down docker-airflow export-excel insights dashboard powerbi pdf help
 
 PYTHON ?= python
@@ -17,6 +17,7 @@ help:
 	@echo "  make dbt-test       Run dbt tests"
 	@echo "  make dbt-docs       Generate dbt docs"
 	@echo "  make pipeline       Full ETL: generate -> validate -> load -> dbt"
+	@echo "  make ml             Train models and export web dashboard JSON"
 	@echo "  make export-excel   Export analytics summaries to Excel"
 	@echo "  make insights       Generate business insights from warehouse"
 	@echo "  make dashboard      Launch Streamlit BI dashboard (localhost:8501)"
@@ -54,6 +55,9 @@ dbt-docs:
 
 pipeline: generate-data validate load dbt-run dbt-test
 	@echo "Full pipeline completed successfully."
+
+ml:
+	PYTHONUTF8=1 $(PYTHON) scripts/build_ml_insights.py
 
 export-excel:
 	$(PYTHON) -m src.transformation.export_excel

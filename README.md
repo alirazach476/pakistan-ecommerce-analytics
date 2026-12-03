@@ -93,13 +93,24 @@ Insights file: [analysis/business_insights.md](analysis/business_insights.md)
 
 **https://pakistanecommerce.vercel.app**
 
-6-page interactive BI dashboard (Executive, Sales, Customers, Products & Sellers, Logistics, Returns & Payments) built with Next.js + Recharts. Data is exported from the PostgreSQL `analytics` schema to static JSON for Vercel hosting.
+8-page interactive dashboard built with Next.js + Recharts, with light and dark themes, per-chart table view and CSV download:
 
-To refresh dashboard data after re-running the pipeline:
+| Area | Contents |
+|------|----------|
+| Analytics | Executive overview (year filter, city bubble map, treemap), Sales (category × province heatmap), Customers (cohort retention, revenue deciles), Products & Sellers (category margin), Logistics, Returns & Payments |
+| AI / ML Lab | Revenue forecast with backtest, churn model with threshold simulator, K-Means segments, daily anomaly detection, late-delivery risk with promise simulator, model registry |
+| Data Engineering | Pipeline stages, dbt lineage graph, dbt test results, table profiles, data quality checks |
+
+Model results on this synthetic data (out-of-time evaluation): churn ROC AUC 0.74, late delivery 0.67, return risk 0.50 (rejected, no signal), forecast MAPE 11.7% against 11.9% for a naive baseline.
+
+To refresh dashboard data after re-running the pipeline (`dbt run` and `dbt test` first):
 
 ```powershell
-python scripts/export_dashboard_json.py
-cd web && npx vercel deploy --prod
+$env:PYTHONPATH = (Get-Location).Path
+$env:PYTHONUTF8 = "1"
+python scripts/export_dashboard_json.py   # warehouse KPIs (needs PostgreSQL)
+python scripts/build_ml_insights.py       # analytics, ML and engineering JSON (reads data/raw + dbt/target)
+cd web; npx vercel deploy --prod
 ```
 
 ## How to run

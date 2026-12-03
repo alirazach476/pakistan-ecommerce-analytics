@@ -1,116 +1,113 @@
 "use client";
 
-import ChartCard from "@/components/ChartCard";
-import KpiCard from "@/components/KpiCard";
-import { getDashboard } from "@/lib/data";
-import { fmtNum, fmtPct, fmtPkr } from "@/lib/format";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import Link from "next/link";
+import { useState } from "react";
+import { Tooltip, Treemap } from "recharts";
+import CityMap from "@/components/CityMap";
+import { Frame, Ranked, tip, Trend } from "@/components/charts";
+import { Badge, ChartCard, Insight, PageHeader, Stat, Tabs } from "@/components/ui";
+import { getAnalytics, getMl, Slice } from "@/lib/data";
+import { compact, fmtMonth, fmtNum, fmtPct, fmtPkr } from "@/lib/format";
 
-const COLORS = ["#008080", "#0f3460", "#4a90a4", "#2ecc71", "#e67e22", "#9b59b6"];
+function Tile(props: { x?: number; y?: number; width?: number; height?: number; name?: string; value?: number; depth?: number }) {
+  const { x = 0, y = 0, width = 0, height = 0, name = "", value = 0, depth } = props;
+  if (depth !== 1) return <g />;
+  const fits = width > name.length * 6.6 + 14 && height > 36;
+  return (
+    <g>
+      <rect x={x} y={y} width={width} height={height} rx={4} fill="var(--s1)" stroke="var(--surface)" strokeWidth={2} />
+      {fits && (
+        <>
+          <text x={x + 8} y={y + 17} fontSize={11} fill="#fff" fontWeight={600}>{name}</text>
+          <text x={x + 8} y={y + 31} fontSize={11} fill="#fff">{compact(value)}</text>
+        </>
+      )}
+    </g>
+  );
+}
 
-export default function ExecutivePage() {
-  const d = getDashboard();
-  const k = d.kpis;
+export default function OverviewPage() {
+  const a = getAnalytics();
+  const ml = getMl();
+  const slices = a.slices as unknown as Record<string, Slice>;
+  const years = Object.keys(slices).filter((k) => k !== "all").sort();
+  const [year, setYear] = useState("all");
 
-  const monthly = d.monthly.map((m) => ({
-    ...m,
-    label: `${m.month_name} ${m.year}`,
-  }));
+  const s = slices[year];
+  const k = s.kpis;
+  const prev = year !== "all" ? slices[String(Number(year) - 1)]?.kpis : undefined;
+  const monthly = a.monthly.filter((m) => year === "all" || m.month.startsWith(year));
+  const change = (key: keyof typeof k) => (prev ? k[key] / prev[key] - 1 : null);
+  const spark = (key: keyof (typeof monthly)[number]) => monthly.map((m) => m[key] as number | null);
+  const deltaLabel = prev ? `vs ${Number(year) - 1}` : undefined;
+
+  const topCategory = s.categories[0];
+  const topCity = s.cities[0];
+  const cod = s.payments.find((p) => p.payment_method === "Cash on Delivery")!;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-navy">Executive Overview</h1>
-        <p className="text-sm text-gray-600">Generated {new Date(d.generated_at).toLocaleDateString()}</p>
+    <>
+      <PageHeader title="Executive Overview" subtitle="Marketplace performance across Pakistan, with model signals from the AI / ML Lab.">
+        <Tabs onDark value={year} onChange={setYear} options={[{ value: "all", label: "All time" }, ...years.map((y) => ({ value: y, label: y }))]} />
+      </PageHeader>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Net revenue" value={fmtPkr(k.net_revenue)} delta={change("net_revenue")} deltaLabel={deltaLabel} points={spark("net")} />
+        <Stat label="Orders" value={fmtNum(k.total_orders)} delta={change("total_orders")} deltaLabel={deltaLabel} points={spark("orders")} />
+        <Stat label="Active customers" value={fmtNum(k.total_customers)} delta={change("total_customers")} deltaLabel={deltaLabel} points={spark("customers")} />
+        <Stat label="Average order value" value={fmtPkr(k.aov)} delta={change("aov")} deltaLabel={deltaLabel} points={spark("aov")} />
+        <Stat label="Gross revenue" value={fmtPkr(k.gross_revenue)} delta={change("gross_revenue")} deltaLabel={deltaLabel} points={spark("gross")} />
+        <Stat label="On-time delivery" value={fmtPct(k.on_time_rate)} delta={change("on_time_rate")} deltaLabel={deltaLabel} points={spark("on_time_rate")} />
+        <Stat label="Return rate" value={fmtPct(k.return_rate)} delta={change("return_rate")} goodWhenUp={false} deltaLabel={deltaLabel} points={spark("return_rate")} />
+        <Stat label="Cancellation rate" value={fmtPct(k.cancellation_rate)} delta={change("cancellation_rate")} goodWhenUp={false} deltaLabel={deltaLabel} points={spark("cancel_rate")} />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-        <KpiCard label="Gross Revenue" value={fmtPkr(k.gross_revenue)} />
-        <KpiCard label="Net Revenue" value={fmtPkr(k.net_revenue)} />
-        <KpiCard label="Orders" value={fmtNum(k.total_orders)} />
-        <KpiCard label="Customers" value={fmtNum(k.total_customers)} />
-        <KpiCard label="AOV" value={fmtPkr(k.aov)} />
-        <KpiCard label="Return Rate" value={fmtPct(k.return_rate)} />
-        <KpiCard label="Cancellation" value={fmtPct(k.cancellation_rate)} />
+      <div className="grid gap-3 md:grid-cols-3">
+        <Insight title="Category concentration">
+          {topCategory.category_name} generates {fmtPct(topCategory.revenue / k.gross_revenue, 0)} of gross revenue.
+        </Insight>
+        <Insight title="Geographic concentration">
+          {topCity.city} leads with {fmtPkr(topCity.revenue)} net revenue, {fmtPct(topCity.revenue / k.net_revenue, 0)} of the total.
+        </Insight>
+        <Insight title="Cash on delivery">
+          COD is {fmtPct(cod.transactions / k.total_orders, 0)} of orders, with {fmtPct(cod.success_rate, 0)} marked paid.
+        </Insight>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <ChartCard title="Net Revenue Over Time">
-          <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={monthly}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="label" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-              <YAxis tickFormatter={(v) => `${(v / 1e9).toFixed(1)}B`} />
-              <Tooltip formatter={(v: number) => fmtPkr(v)} />
-              <Line type="monotone" dataKey="net_revenue" stroke="#008080" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </ChartCard>
-        <ChartCard title="Orders Over Time">
-          <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={monthly}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="label" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-              <YAxis />
-              <Tooltip />
-              <Line type="monotone" dataKey="orders" stroke="#0f3460" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </ChartCard>
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-4">
-        <ChartCard title="Revenue by Category (Top 10)">
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={d.categories.slice(0, 10)} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis type="number" tickFormatter={(v) => `${(v / 1e9).toFixed(1)}B`} />
-              <YAxis type="category" dataKey="category_name" width={120} tick={{ fontSize: 10 }} />
-              <Tooltip formatter={(v: number) => fmtPkr(v)} />
-              <Bar dataKey="revenue" fill="#008080" />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
-        <ChartCard title="Revenue by Province">
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={d.provinces}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="province" tick={{ fontSize: 10 }} />
-              <YAxis tickFormatter={(v) => `${(v / 1e9).toFixed(1)}B`} />
-              <Tooltip formatter={(v: number) => fmtPkr(v)} />
-              <Bar dataKey="revenue" fill="#0f3460" />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
-      </div>
-
-      <ChartCard title="Payment Method Distribution">
-        <ResponsiveContainer width="100%" height={300}>
-          <PieChart>
-            <Pie data={d.payments} dataKey="transactions" nameKey="payment_method" cx="50%" cy="50%" outerRadius={100} label>
-              {d.payments.map((_, i) => (
-                <Cell key={i} fill={COLORS[i % COLORS.length]} />
-              ))}
-            </Pie>
-            <Tooltip />
-            <Legend />
-          </PieChart>
-        </ResponsiveContainer>
+      <ChartCard title="Revenue trend" subtitle="Monthly gross and net revenue, PKR" rows={monthly}>
+        <Trend area data={monthly} x="month" xFormat={fmtMonth} height={300} series={[{ key: "gross", name: "Gross" }, { key: "net", name: "Net" }]} />
       </ChartCard>
-    </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <ChartCard title="Revenue by city" subtitle="Bubble area is net revenue. Hover or tab to a city." rows={s.cities}>
+          <CityMap cities={s.cities} />
+        </ChartCard>
+        <div className="min-w-0 space-y-4">
+          <ChartCard title="Category mix" subtitle="Tile area is gross revenue" rows={s.categories}>
+            <Frame height={260}>
+              <Treemap data={s.categories.map((c) => ({ name: c.category_name, value: c.revenue }))} dataKey="value" content={<Tile />} isAnimationActive={false}>
+                <Tooltip {...tip} formatter={(v: number) => fmtPkr(v)} />
+              </Treemap>
+            </Frame>
+          </ChartCard>
+          <ChartCard title="Order status" subtitle="Orders by current status" rows={s.status}>
+            <Ranked data={s.status} x="status" series={[{ key: "orders", name: "Orders" }]} labelWidth={80} />
+          </ChartCard>
+        </div>
+      </div>
+
+      <ChartCard title="Model signals" subtitle="Latest training run">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {ml.registry.map((m) => (
+            <Link key={m.name} href="/ai" className="rounded-xl border border-line p-3 transition hover:bg-wash">
+              <p className="text-xs text-muted">{m.name}</p>
+              <p className="my-1 text-lg font-semibold">{m.metric === "MAPE" ? fmtPct(m.value) : m.value.toFixed(2)}
+                <span className="ml-1 text-xs font-normal text-muted">{m.metric}</span></p>
+              <Badge status={m.status} />
+            </Link>
+          ))}
+        </div>
+      </ChartCard>
+    </>
   );
 }
